@@ -72,9 +72,10 @@ The `gkm` tool is used to manage the storage of your secrets.
 | `gkm init <name>` | Create a new project directory. |
 | `gkm plain <var> [-p proj] [val]` | Store a plain-text variable. |
 | `gkm encrypted <var> [-p proj] [val]` | Store an encrypted GPG variable. |
+| `gkm delete <var>` | Remove a variable (both plain and encrypted). |
+| `gkm move <var> [-p src_proj] -t tgt_proj` | Move a variable from one project to another. |
 | `gkm list [-p proj]` | List all variables in a project. |
 | `gkm projects` | List all available projects and their counts. |
-| `gkm delete <var>` | Remove a variable (both plain and encrypted). |
 
 **Example Workflow:**
 
@@ -186,5 +187,10 @@ gkm: Stored encrypted PHANATIC_PASS in project 'phanatic'
 ❯ gkm plain PHANATIC_USER                                                                                                    Tue Jun 16 19:27:17
 gkm: Using value from env $PHANATIC_USER
 gkm: Stored plain PHANATIC_USER in project 'phanatic'
+  #(ed0f9037d5ba)
+
+✔ bear@workstation ~/Workspace/phanatic
+❯ gkm move PHANATIC_USER -p phanatic -t otherproject
+gkm: Moved plain PHANATIC_USER from 'phanatic' to 'otherproject'
   #(ed0f9037d5ba)
 ```

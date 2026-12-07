@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # ========================================
 # Grimoire Key Maestro (GKM) — varmgr (hybrid build)
-# Project-aware secret manager with local/cloud/hybrid storage
+# Project-aware secret manager with local/cloud/hybrid storage and move support
 #
 # Storage modes (GKM_STORAGE_MODE):
 #   local   Vault lives at $GKM_HOME (default: $HOME/.gkm)
@@ -14,6 +14,7 @@
 #   gkm plain <var_name> [-p project] [value]
 #   gkm encrypted <var_name> [-p project] [value]
 #   gkm delete <var_name> [-p project]
+#   gkm move <var_name> [-p source_project] -t target_project  Move a secret to another project
 #   gkm list [-p project]
 #   gkm projects
 #   gkm init <project>
@@ -76,16 +77,17 @@ Grimoire Key Maestro (GKM) — centralized GPG-backed secrets manager
 Usage: gkm <command> [options]
 
 Commands:
-  init <project>                             Create directory structure for a project
-  plain <var_name> [-p project] [value]      Store a plain-text secret
-  encrypted <var_name> [-p project] [value]  Store a GPG-encrypted secret
-  delete <var_name> [-p project]             Delete a secret (plain + encrypted)
-  list [-p project]                          List secrets for a project
-  projects                                   List all known projects
-  system-status                              Show storage mode and paths
+  init <project>                              Create directory structure for a project
+  plain <var_name> [-p project] [value]       Store a plain-text secret
+  encrypted <var_name> [-p project] [value]   Store a GPG-encrypted secret
+  delete <var_name> [-p project]              Delete a secret (plain + encrypted)
+  move <var_name> [-p source_project] -t target_project  Move a secret to another project
+  list [-p project]                           List secrets for a project
+  projects                                    List all known projects
 
 Options:
   -p, --project <name>   Explicit project name (overrides auto-sense)
+  -t, --to <name>        Target project for move command
 
 Value resolution (plain/encrypted):
   1. Positional argument
@@ -103,7 +105,11 @@ Examples:
   gkm plain DB_HOST -p mcphe db.internal
   gkm list -p mcphe
   gkm projects
-  gkm system-status
+  # Move a variable from one project to another:
+  gkm move API_KEY -p oldproject -t newproject
+  # Or use the -t flag:
+  gkm move API_KEY -t newproject
+
 EOF
     exit 1
 }
@@ -150,11 +156,16 @@ ensure_project_dirs() {
 
 parse_flags() {
     _EXPLICIT_PROJECT=""
+    _TO_PROJECT=""
     _ARGS=""
     while [ $# -gt 0 ]; do
         case "$1" in
             -p|--project)
                 _EXPLICIT_PROJECT="$2"
+                shift 2
+                ;;
+            -t|--to)
+                _TO_PROJECT="$2"
                 shift 2
                 ;;
             *)
@@ -275,6 +286,67 @@ cmd_delete() {
     return 0
 }
 
+cmd_move() {
+    parse_flags "$@"
+    # shellcheck disable=SC2086
+    set -- $_ARGS
+    var_name="$1"
+    
+    if [ -z "$var_name" ]; then usage; fi
+    
+    # Handle source and target project resolution
+    _source_project=$(resolve_project "$_EXPLICIT_PROJECT") || exit 1
+    _target_project="${_TO_PROJECT:-}"
+    
+    if [ -z "$_target_project" ]; then
+        echo "gkm: Target project required for move command (use -t or --to)" >&2
+        usage
+    fi
+    
+    # Check if source file exists
+    _src_plain="$GKM_HOME/$_source_project/plain/$var_name"
+    _src_enc="$GKM_HOME/$_source_project/encrypted/$var_name.gpg"
+    
+    _moved=0
+    _found_type=""
+    
+    if [ -f "$_src_plain" ]; then
+        _found_type="plain"
+    elif [ -f "$_src_enc" ]; then
+        _found_type="encrypted"
+    fi
+    
+    if [ -z "$_found_type" ]; then
+        echo "gkm: $var_name not found in project '$_source_project'" >&2
+        echo "  (Check that the variable exists in the source project)" >&2
+        exit 1
+    fi
+    
+    # Ensure target project directories exist
+    ensure_project_dirs "$_target_project"
+    
+    # Move the file
+    if [ "$_found_type" = "plain" ]; then
+        _dst="$GKM_HOME/$_target_project/plain/$var_name"
+        cp -p "$_src_plain" "$_dst"
+        rm -f "$_src_plain"
+        echo "gkm: Moved plain $var_name from '$_source_project' to '$_target_project'"
+        chmod 600 "$_dst"
+        _moved=1
+    elif [ "$_found_type" = "encrypted" ]; then
+        _dst="$GKM_HOME/$_target_project/encrypted/$var_name.gpg"
+        cp -p "$_src_enc" "$_dst"
+        rm -f "$_src_enc"
+        echo "gkm: Moved encrypted $var_name from '$_source_project' to '$_target_project'"
+        chmod 600 "$_dst"
+        _moved=1
+    fi
+    
+    if [ "$_moved" -eq 1 ]; then
+        echo "  #($(cat "$GKM_HOME/$_target_project/$_found_type"* | _gkm_hash_stdin))"
+    fi
+}
+
 cmd_list() {
     parse_flags "$@"
     project=$(resolve_project "$_EXPLICIT_PROJECT") || exit 1
@@ -352,6 +424,7 @@ case "$cmd" in
     plain)          cmd_plain "$@" ;;
     encrypted)      cmd_encrypted "$@" ;;
     delete)         cmd_delete "$@" ;;
+    move)           cmd_move "$@" ;;
     list)           cmd_list "$@" ;;
     projects)       cmd_projects ;;
     init)           cmd_init "$@" ;;
