@@ -19,9 +19,14 @@ _ev_explicit=""
 while [ $# -gt 0 ]; do
     case "$1" in
         -p|--project)
-            _ev_project="$2"
-            _ev_explicit=1
-            shift 2
+            if [ $# -ge 2 ]; then
+                _ev_project="$2"
+                _ev_explicit=1
+                shift 2
+            else
+                echo "gkm: -p requires a project name argument"
+                return 1 2>/dev/null || exit 1
+            fi
             ;;
         *)
             _ev_project="$1"
@@ -173,8 +178,10 @@ _ev_unload_previous
 
 _EV_NEWLY_LOADED=""
 
-echo "gkm: Loading global secrets..."
-_ev_load_dir "global"
+if [ "$_ev_project" != "global" ]; then
+    echo "gkm: Loading global secrets..."
+    _ev_load_dir "global"
+fi
 
 echo "gkm: Loading project '$_ev_project'..."
 _ev_load_dir "$_ev_project"
