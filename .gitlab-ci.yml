@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+# ========================================
+# GKM GitLab CI/CD Configuration
+# Tests GKM in both bash and zsh environments
+# ========================================
+
+stages:
+  - test
+
+# Cache for potential future dependencies
+cache:
+  paths:
+    - .shellcheck
+
+variables:
+  # Use bash as the default shell for all jobs
+  SHELL: /bin/bash
+
+# Test in bash
+.test:bash:
+  stage: test
+  image: bash:latest
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq zsh findutils coreutils grep sed >/dev/null 2>&1
+  script:
+    - chmod +x tests/*.sh
+    - bash tests/test_runner.sh
+  artifacts:
+    when: always
+    paths:
+      - /tmp/gkm_*
+    expire_in: 1 week
+
+# Test in zsh
+.test:zsh:
+  stage: test
+  image: zsh:latest
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq bash findutils coreutils grep sed >/dev/null 2>&1
+  script:
+    - chmod +x tests/*.sh
+    - zsh tests/test_runner.sh
+  artifacts:
+    when: always
+    paths:
+      - /tmp/gkm_*
+    expire_in: 1 week
+
+# Test in ubuntu (has both bash and zsh)
+.test:ubuntu:
+  stage: test
+  image: ubuntu:latest
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq zsh findutils coreutils grep sed >/dev/null 2>&1
+  script:
+    - chmod +x tests/*.sh
+    - bash tests/test_runner.sh
+  artifacts:
+    when: always
+    paths:
+      - /tmp/gkm_*
+    expire_in: 1 week
+
+# Linting with shellcheck
+.lint:
+  stage: test
+  image: ubuntu:latest
+  before_script:
+    - apt-get update -qq && apt-get install -y -qq shellcheck >/dev/null 2>&1
+  script:
+    - echo "Running shellcheck on shell scripts..."
+    - find . -name "*.sh" -type f ! -path "./.git/*" ! -path "./tests/*" -exec shellcheck {} \;
+  allow_failure: true
