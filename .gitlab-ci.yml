@@ -17,7 +17,7 @@ variables:
   SHELL: /bin/bash
 
 # Test in bash
-.test:bash:
+test_bash:
   stage: test
   image: bash:latest
   before_script:
@@ -32,7 +32,7 @@ variables:
     expire_in: 1 week
 
 # Test in zsh
-.test:zsh:
+test_zsh:
   stage: test
   image: zsh:latest
   before_script:
@@ -47,7 +47,7 @@ variables:
     expire_in: 1 week
 
 # Test in ubuntu (has both bash and zsh)
-.test:ubuntu:
+test_ubuntu:
   stage: test
   image: ubuntu:latest
   before_script:
@@ -62,7 +62,7 @@ variables:
     expire_in: 1 week
 
 # Linting with shellcheck
-.lint:
+lint:
   stage: test
   image: ubuntu:latest
   before_script:
